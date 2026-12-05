@@ -1,0 +1,15 @@
+{
+  "level": "/Game/ThirdPerson/NewMap_Test2",
+  "spawned_total": 700,
+  "by_folder": {
+    "NewBuild_02_PlazaCombat1": 55,
+    "NewBuild_01_EntryDetour": 41,
+    "NewBuild_03_RE4_WestWing": 78,
+    "NewBuild_04_RE4_Combat2": 102,
+    "NewBuild_05_RE4_ReturnCallback": 64,
+    "NewBuild_06_NorthGalleryDrop": 47,
+    "NewBuild_07_CastleSilhouette": 313
+  },
+  "saved_level": true,
+  "saved_dirty": true
+}
