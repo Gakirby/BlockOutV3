@@ -49,6 +49,7 @@ BP_PATHS = {
     "destructible_cube": "/Game/ThirdPerson/Blueprints/BP_DestructibleCube",
     "destructible_door": "/Game/ThirdPerson/Blueprints/BP_DestructibleDoor",
     "ladder": "/Game/ThirdPerson/Blueprints/BP_Ladder",
+    "push_box": "/Game/ThirdPerson/Blueprints/BP_PushBox",
 }
 FONT_PATH = "/Game/Claire/F_NotoSansSC_TextRender"
 
@@ -84,7 +85,7 @@ class Builder:
                 if cls:
                     self.bps[k] = cls
 
-    def box(self, folder, label, x0, x1, y0, y1, z0, z1, mat="Grid4", shape="cube", rot=(0.0, 0.0, 0.0)):
+    def box(self, folder, label, x0, x1, y0, y1, z0, z1, mat="Grid4", shape="cube", rot=(0.0, 0.0, 0.0), no_collision=False):
         cx = (x0 + x1) * 50.0
         cy = (y0 + y1) * 50.0
         cz = (z0 + z1) * 50.0
@@ -100,6 +101,9 @@ class Builder:
         smc.set_static_mesh(self.meshes[shape])
         smc.set_material(0, self.mats[mat])
         a.set_actor_scale3d(unreal.Vector(sx, sy, sz))
+        if no_collision:
+            smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            smc.set_collision_profile_name("NoCollision")
         a.set_actor_label(label)
         a.set_folder_path(unreal.Name(folder))
         self.stats[folder] += 1
@@ -285,6 +289,22 @@ class Builder:
                 self.spawned.append(a)
                 return a
         return None
+
+    def push_box(self, folder, label, x, y, z_floor):
+        cls = self.bps.get("push_box")
+        if cls:
+            a = self.eas.spawn_actor_from_class(
+                cls,
+                unreal.Vector(x * 100.0, y * 100.0, z_floor * 100.0 + 101.0),
+                unreal.Rotator(0.0, 0.0, 0.0),
+            )
+            if a:
+                a.set_actor_label(label)
+                a.set_folder_path(unreal.Name(folder))
+                self.stats[folder] += 1
+                self.spawned.append(a)
+                return a
+        return self.box(folder, label, x - 1.0, x + 1.0, y - 1.0, y + 1.0, z_floor, z_floor + 2.0, mat="Grid1")
 
     def turret(self, folder, prefix, cx, cy, z_base, z_top, diam, spire_h, mat_body="Grid4", mat_spire="Grid4"):
         """古堡圆柱角塔：塔身 + 顶部外挑环台 + 8 块环绕垛口 + 高耸锥形尖顶。"""
@@ -561,22 +581,34 @@ def build_03_re4_west_wing(b):
     for idx, (px, py) in enumerate([(40.0, -22.5), (52.0, -22.5), (40.0, -30.5), (52.0, -30.5)]):
         b.box(F, f"03_解谜石柱{idx}", px - 0.6, px + 0.6, py - 0.6, py + 0.6, z0, z_puz_roof, mat="Grid4")
 
-    # 巨型推箱子解谜区（无跳跃适配：主路压板巨箱 + 支线垫高拿高台隐藏宝箱）
-    b.box(F, "03_推箱轨道_主", 41.5, 51.0, -28.0, -26.2, z0, z0 + 0.05, mat="Grid10")
-    b.box(F, "03_巨型推箱A_体", 43.0, 45.2, -28.2, -26.0, z0 + 0.05, z0 + 1.65, mat="Grid5")
-    b.box(F, "03_巨型推箱A_标", 43.3, 44.9, -27.9, -26.3, z0 + 1.65, z0 + 1.78, mat="Grid1")
-    b.box(F, "03_机关压板A", 48.8, 51.0, -28.2, -26.0, z0 + 0.02, z0 + 0.14, mat="Grid1")
+    # 真实可玩推箱子解谜区（使用老师上传的 BP_PushBox，2m×2m×2m，步距 2m，无软锁）：
+    # 机关 A（主路双巨箱开东门）：石柱3 封隔墙留 2.30m 槽口，先侧移挡路箱 A2，再东推堵门箱 A1 入前厅绿标位开路
+    b.box(F, "03_东门封隔墙_北横", 51.7, 58.0, -27.8, -27.3, z0, 15.8, mat="Grid4")
+    b.box(F, "03_东门封隔墙_柱北", 51.7, 52.3, -29.9, -27.8, z0, 15.8, mat="Grid4")
+    b.box(F, "03_东门封隔墙_南垛", 51.7, 52.3, -35.0, -33.4, z0, 15.8, mat="Grid4")
+    b.box(F, "03_东门封隔墙_门楣", 51.6, 52.4, -33.4, -31.1, 14.6, 15.8, mat="Grid4")
+    b.box(F, "03_推箱轨道_主东推", 51.0, 57.0, -33.15, -31.35, z0, z0 + 0.02, mat="Grid10", no_collision=True)
+    b.box(F, "03_推箱目标_主东推", 55.0, 57.0, -33.25, -31.25, z0, z0 + 0.03, mat="Grid7", no_collision=True)
+    b.box(F, "03_推箱轨道_主侧移", 48.9, 50.7, -33.15, -29.25, z0, z0 + 0.02, mat="Grid10", no_collision=True)
+    b.push_box(F, "03_推箱A1_堵门箱", 52.0, -32.25, z0)
+    b.push_box(F, "03_推箱A2_挡路箱", 49.8, -32.25, z0)
 
-    # 北侧高台隐藏宝箱 (高 1.5m 无跳跃上不去，推箱 B 至台边垫高获取)
-    b.box(F, "03_隐藏奖励高台", 44.0, 48.5, -21.8, -18.2, z0, z0 + 1.5, mat="Grid4")
-    b.chest(F, "03_推箱隐藏宝箱", 46.25, -20.0, z0 + 1.5)
-    b.box(F, "03_推箱轨道_支", 48.5, 53.5, -21.0, -19.0, z0, z0 + 0.05, mat="Grid10")
-    b.box(F, "03_巨型推箱B_体", 50.8, 53.0, -21.1, -18.9, z0 + 0.05, z0 + 1.45, mat="Grid5")
-    b.box(F, "03_巨型推箱B_标", 51.1, 52.7, -20.8, -19.2, z0 + 1.45, z0 + 1.58, mat="Grid1")
+    # 机关 B（北侧无跳跃推箱搭桥拿隐藏宝箱）：21.8° 坡登西台 (Z=12.84) + 2.30m 断口，推 B 箱西2步北3步填缝搭桥
+    z_plat = z0 + 2.00
+    b.ramp_x(F, "03_高台升坡", 36.2, 41.2, -20.8, -18.0, z0, z_plat, thickness=0.35, mat="Grid10")
+    b.box(F, "03_隐藏西观景台", 41.2, 43.85, -20.8, -18.0, z0, z_plat, mat="Grid4")
+    b.box(F, "03_隐藏西台护栏", 41.2, 43.65, -20.8, -20.55, z_plat, z_plat + 0.90, mat="Grid11")
+    b.box(F, "03_隐藏奖励高台", 46.15, 50.6, -20.8, -18.0, z0, z_plat, mat="Grid4")
+    b.box(F, "03_隐藏东台护栏E", 50.35, 50.6, -20.8, -18.0, z_plat, z_plat + 0.90, mat="Grid11")
+    b.chest(F, "03_推箱隐藏宝箱", 48.8, -19.4, z_plat)
+    b.box(F, "03_推箱轨道_桥横", 44.1, 49.9, -26.3, -24.5, z0, z0 + 0.02, mat="Grid10", no_collision=True)
+    b.box(F, "03_推箱轨道_桥纵", 44.1, 45.9, -26.3, -18.4, z0, z0 + 0.02, mat="Grid10", no_collision=True)
+    b.box(F, "03_推箱目标_桥位", 44.0, 46.0, -20.4, -18.4, z0, z0 + 0.03, mat="Grid1", no_collision=True)
+    b.push_box(F, "03_推箱B_搭桥箱", 49.0, -25.4, z0)
 
     b.dim_brazier(F, "03_解谜弱光1", 40.0, -24.0, z0, intensity=200.0, radius=850.0)
     b.dim_brazier(F, "03_解谜弱光2", 52.0, -24.0, z0, intensity=200.0, radius=850.0)
-    b.sign(F, "03_解谜提示", "RE4 古堡推箱机关室：推巨箱压板开东门 / 垫高拿北侧隐藏宝箱", 46.0, -24.5, z0 + 3.6, yaw=-90.0, size=32.0)
+    b.sign(F, "03_解谜提示", "古堡推箱机关室：移开挡路箱再推堵门箱开东门  |  将北箱推入高台缺口搭桥拿隐藏宝箱", 46.0, -21.8, z0 + 4.2, yaw=-90.0, size=30.0)
 
     # --- ③ 左翼转角储藏室（大三角左下顶点 B，转向正北 +Y）：X∈[58.5, 76.0], Y∈[-35.0, -25.0], Z地=10.84, Z顶=16.5 ---
     b.box(F, "03_左翼转角_地", 58.5, 76.0, -35.0, -25.0, 10.5, z0, mat="Grid8")
